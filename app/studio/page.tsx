@@ -1,0 +1,376 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+
+type SeriesItem = {
+  id: string;
+  title: string;
+};
+
+export default function StudioPage() {
+  const supabase = createClient();
+
+  const [userId, setUserId] = useState<string | null>(null);
+  const [seriesList, setSeriesList] = useState<SeriesItem[]>([]);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Create series state
+  const [seriesTitle, setSeriesTitle] = useState("");
+  const [seriesDescription, setSeriesDescription] = useState("");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [creatingSeries, setCreatingSeries] = useState(false);
+
+  // Publish episode state
+  const [selectedSeriesId, setSelectedSeriesId] = useState("");
+  const [episodeNumber, setEpisodeNumber] = useState(1);
+  const [episodeTitle, setEpisodeTitle] = useState("");
+  const [panelFiles, setPanelFiles] = useState<File[]>([]);
+  const [publishingEpisode, setPublishingEpisode] = useState(false);
+
+  async function loadStudioData() {
+    const { data: userData } = await supabase.auth.getUser();
+    const currentUserId = userData?.user?.id ?? null;
+    setUserId(currentUserId);
+
+    const { data: seriesData } = await supabase
+      .from("series")
+      .select("id, title")
+      .order("title", { ascending: true });
+
+    const list = seriesData ?? [];
+    setSeriesList(list);
+    if (list.length > 0 && !selectedSeriesId) {
+      setSelectedSeriesId(list[0].id);
+    }
+  }
+
+  useEffect(() => {
+    loadStudioData();
+  }, []);
+
+  async function handleCreateSeries(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    if (!userId) {
+      setErrorMessage("Please sign in before creating a series.");
+      return;
+    }
+
+    if (!seriesTitle.trim()) {
+      setErrorMessage("Please enter a series title.");
+      return;
+    }
+
+    setCreatingSeries(true);
+    try {
+      let coverImageUrl: string | null = null;
+
+      if (coverFile) {
+        const ext = coverFile.name.split(".").pop()?.toLowerCase() || "png";
+        const filePath = `covers/${userId}/${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("comic-assets")
+          .upload(filePath, coverFile, { upsert: false });
+
+        if (uploadError) {
+          throw new Error(`Cover upload failed: ${uploadError.message}`);
+        }
+
+        const { data: publicUrlData } = supabase.storage
+          .from("comic-assets")
+          .getPublicUrl(filePath);
+
+        coverImageUrl = publicUrlData.publicUrl;
+      }
+
+      const { data: created, error: insertError } = await supabase
+        .from("series")
+        .insert({
+          creator_id: userId,
+          title: seriesTitle.trim(),
+          description: seriesDescription.trim() || null,
+          cover_image_url: coverImageUrl,
+        })
+        .select("id, title")
+        .single();
+
+      if (insertError) {
+        throw new Error(`Error creating series: ${insertError.message}`);
+      }
+
+      setSeriesTitle("");
+      setSeriesDescription("");
+      setCoverFile(null);
+      setStatusMessage(`Created series "${created.title}".`);
+      await loadStudioData();
+      if (created?.id) {
+        setSelectedSeriesId(created.id);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to create series."
+      );
+    } finally {
+      setCreatingSeries(false);
+    }
+  }
+
+  async function handlePublishEpisode(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    if (!selectedSeriesId) {
+      setErrorMessage("Please select a series first.");
+      return;
+    }
+
+    if (!episodeTitle.trim()) {
+      setErrorMessage("Please enter an episode title.");
+      return;
+    }
+
+    if (panelFiles.length === 0) {
+      setErrorMessage("Please select at least one comic panel.");
+      return;
+    }
+
+    setPublishingEpisode(true);
+    try {
+      const { data: episodeRow, error: epError } = await supabase
+        .from("episodes")
+        .insert({
+          series_id: selectedSeriesId,
+          episode_number: Number(episodeNumber) || 1,
+          title: episodeTitle.trim(),
+        })
+        .select("id")
+        .single();
+
+      if (epError || !episodeRow) {
+        throw new Error(
+          `Error creating episode: ${epError?.message || "Unknown error"}`
+        );
+      }
+
+      const sortedFiles = [...panelFiles].sort((a, b) =>
+        a.name.localeCompare(b.name)
+      );
+
+      for (let i = 0; i < sortedFiles.length; i++) {
+        const file = sortedFiles[i];
+        const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+        const storagePath = `episodes/${episodeRow.id}/page-${i + 1}-${Date.now()}.${ext}`;
+
+        const { error: uploadErr } = await supabase.storage
+          .from("comic-assets")
+          .upload(storagePath, file, { upsert: false });
+
+        if (uploadErr) {
+          throw new Error(
+            `Panel ${i + 1} upload failed: ${uploadErr.message}`
+          );
+        }
+
+        const { data: urlData } = supabase.storage
+          .from("comic-assets")
+          .getPublicUrl(storagePath);
+
+        const { error: pageErr } = await supabase
+          .from("episode_pages")
+          .insert({
+            episode_id: episodeRow.id,
+            page_order: i + 1,
+            image_url: urlData.publicUrl,
+          });
+
+        if (pageErr) {
+          throw new Error(`Error saving page ${i + 1}: ${pageErr.message}`);
+        }
+      }
+
+      setEpisodeTitle("");
+      setPanelFiles([]);
+      setEpisodeNumber((prev) => Number(prev || 1) + 1);
+      setStatusMessage(
+        `Published episode with ${sortedFiles.length} panel(s).`
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to publish episode."
+      );
+    } finally {
+      setPublishingEpisode(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-950 text-neutral-100">
+      <header className="border-b border-neutral-800 px-4 py-4">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold">Eden Comics — Creator Studio</h1>
+            <p className="text-xs text-neutral-400">
+              Create a new series and batch-upload vertical-scroll comic panels.
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="text-xs px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700"
+          >
+            Browse Home
+          </Link>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-8 space-y-8">
+        {errorMessage && (
+          <div className="p-4 rounded border border-red-800 bg-red-950/50 text-sm text-red-200">
+            {errorMessage}
+          </div>
+        )}
+
+        {statusMessage && (
+          <div className="p-4 rounded border border-emerald-800 bg-emerald-950/50 text-sm text-emerald-200">
+            {statusMessage}
+          </div>
+        )}
+
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 space-y-4">
+          <h2 className="text-lg font-semibold">1. Create a New Series</h2>
+          <form onSubmit={handleCreateSeries} className="space-y-4">
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Series Title
+              </label>
+              <input
+                type="text"
+                value={seriesTitle}
+                onChange={(e) => setSeriesTitle(e.target.value)}
+                placeholder="Enter series title"
+                className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Description
+              </label>
+              <textarea
+                rows={3}
+                value={seriesDescription}
+                onChange={(e) => setSeriesDescription(e.target.value)}
+                placeholder="Series synopsis..."
+                className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Cover Image (optional)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm text-neutral-300 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-neutral-800 file:text-neutral-200 hover:file:bg-neutral-700"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingSeries}
+              className="px-4 py-2 rounded bg-white text-black text-sm font-medium hover:bg-neutral-200 disabled:opacity-50"
+            >
+              {creatingSeries ? "Creating..." : "Create Series"}
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 space-y-4">
+          <h2 className="text-lg font-semibold">2. Publish an Episode</h2>
+          <form onSubmit={handlePublishEpisode} className="space-y-4">
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Select Series
+              </label>
+              <select
+                value={selectedSeriesId}
+                onChange={(e) => setSelectedSeriesId(e.target.value)}
+                className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+              >
+                {seriesList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm text-neutral-300 mb-1">
+                  Episode Number
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={episodeNumber}
+                  onChange={(e) => setEpisodeNumber(Number(e.target.value))}
+                  className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-sm text-neutral-300 mb-1">
+                  Episode Title
+                </label>
+                <input
+                  type="text"
+                  value={episodeTitle}
+                  onChange={(e) => setEpisodeTitle(e.target.value)}
+                  placeholder="Episode 1: ..."
+                  className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Comic Panels (select in order)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) =>
+                  setPanelFiles(Array.from(e.target.files ?? []))
+                }
+                className="block w-full text-sm text-neutral-300 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-neutral-800 file:text-neutral-200 hover:file:bg-neutral-700"
+              />
+              {panelFiles.length > 0 && (
+                <p className="text-xs text-neutral-400 mt-1">
+                  {panelFiles.length} panel(s) selected
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={publishingEpisode}
+              className="px-4 py-2 rounded bg-amber-500 text-black text-sm font-medium hover:bg-amber-400 disabled:opacity-50"
+            >
+              {publishingEpisode ? "Publishing..." : "Publish Episode"}
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+  );
+}
