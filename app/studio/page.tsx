@@ -229,6 +229,7 @@ useEffect(() => {
       setStatusMessage(
         `Published episode with ${sortedFiles.length} panel(s).`
       );
+      await loadEpisodes(selectedSeriesId);    
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Failed to publish episode."
