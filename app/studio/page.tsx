@@ -8,7 +8,13 @@ type SeriesItem = {
   id: string;
   title: string;
 };
-
+type EpisodeItem = {
+  id: string;
+  series_id: string;
+  title: string;
+  episode_number?: number | null;
+  is_published?: boolean | null;
+};
 export default function StudioPage() {
   const supabase = createClient();
 
@@ -29,7 +35,7 @@ export default function StudioPage() {
   const [episodeTitle, setEpisodeTitle] = useState("");
   const [panelFiles, setPanelFiles] = useState<File[]>([]);
   const [publishingEpisode, setPublishingEpisode] = useState(false);
-
+const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);  
   async function loadStudioData() {
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id ?? null;
@@ -46,7 +52,29 @@ export default function StudioPage() {
       setSelectedSeriesId(list[0].id);
     }
   }
+async function loadEpisodes(seriesId: string) {
+  if (!seriesId) {
+    setEpisodes([]);
+    return;
+  }
 
+  const { data, error } = await supabase
+    .from("episodes")
+    .select("*")
+    .eq("series_id", seriesId)
+    .order("episode_number", { ascending: true });
+
+  if (error) {
+    setErrorMessage(error.message);
+    return;
+  }
+
+  setEpisodes(data ?? []);
+}
+
+useEffect(() => {
+  loadEpisodes(selectedSeriesId);
+}, [selectedSeriesId]);  
   useEffect(() => {
     loadStudioData();
   }, []);
@@ -370,7 +398,54 @@ export default function StudioPage() {
             </button>
           </form>
         </section>
-      </main>
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 space-y-3">
+  <h2 className="text-base font-semibold">Episodes in Selected Series</h2>
+  {episodes.length === 0 ? (
+    <p className="text-sm text-neutral-400">No episodes for this series yet.</p>
+  ) : (
+    episodes.map((ep) => (
+      <div
+        key={ep.id}
+        className="flex items-center justify-between rounded border border-neutral-800 bg-neutral-950 px-3 py-2"
+      >
+        <div>
+          <p className="text-sm font-medium">
+            {ep.episode_number ? `Ep. ${ep.episode_number} — ` : ""}
+            {ep.title}
+          </p>
+          <p className="text-xs text-neutral-400">
+            {ep.is_published === false ? "Draft" : "Published"}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              await supabase
+                .from("episodes")
+                .update({ is_published: !(ep.is_published ?? true) })
+                .eq("id", ep.id);
+              await loadEpisodes(selectedSeriesId);
+            }}
+            className="rounded border border-neutral-700 px-2.5 py-1 text-xs hover:bg-neutral-800"
+          >
+            {ep.is_published === false ? "Publish" : "Unpublish"}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await supabase.from("episodes").delete().eq("id", ep.id);
+              await loadEpisodes(selectedSeriesId);
+            }}
+            className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    ))
+  )}
+</section>      </main>
     </div>
   );
 }
