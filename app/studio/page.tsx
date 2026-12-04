@@ -194,7 +194,7 @@ useEffect(() => {
       for (let i = 0; i < sortedFiles.length; i++) {
         const file = sortedFiles[i];
         const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-        const storagePath = `episodes/${episodeRow.id}/page-${i + 1}-${Date.now()}.${ext}`;
+        const storagePath = `episodes/${userId}/${episodeRow.id}/page-${i + 1}-${Date.now()}.${ext}`;
 
         const { error: uploadErr } = await supabase.storage
           .from("comic-assets")
