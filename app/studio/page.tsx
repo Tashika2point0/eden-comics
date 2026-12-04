@@ -434,10 +434,15 @@ useEffect(() => {
           </button>
           <button
             type="button"
-            onClick={async () => {
-              await supabase.from("episodes").delete().eq("id", ep.id);
-              await loadEpisodes(selectedSeriesId);
-            }}
+          {onClick={async () => {
+  const confirmed = window.confirm(
+    `Delete "${ep.title || "this episode"}"? This cannot be undone.`
+  );
+  if (!confirmed) return;
+  await supabase.from("episodes").delete().eq("id", ep.id);
+  await loadEpisodes(selectedSeriesId);
+}}
+            
             className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950"
           >
             Delete
