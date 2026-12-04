@@ -434,8 +434,7 @@ useEffect(() => {
           </button>
           <button
             type="button"
-          {onClick={async () => {
-  const confirmed = window.confirm(
+onClick={async () => {  const confirmed = window.confirm(
     `Delete "${ep.title || "this episode"}"? This cannot be undone.`
   );
   if (!confirmed) return;
