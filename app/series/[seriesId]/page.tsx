@@ -50,8 +50,9 @@ export default async function SeriesDetailPage({
 
   const { data: episodes, error: episodesError } = await supabase
     .from("episodes")
-    .select("id, episode_number, title")
+    .select("id, episode_number, title, is_published")
     .eq("series_id", series.id)
+    .eq("is_published", true)    
     .order("episode_number", { ascending: true });
 
   const creatorObj = Array.isArray(series.users)
