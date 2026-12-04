@@ -15,6 +15,7 @@ export default async function EpisodeReaderPage({
     .from("episodes")
     .select("*, series(id, title)")
     .eq("id", episodeId)
+    .eq("is_published", true)  
     .single();
 
   if (epError || !episode) {
