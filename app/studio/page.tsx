@@ -434,19 +434,43 @@ useEffect(() => {
           </button>
           <button
             type="button"
-onClick={async () => {  const confirmed = window.confirm(
+onClick={async () => {
+  const confirmed = window.confirm(
     `Delete "${ep.title || "this episode"}"? This cannot be undone.`
   );
   if (!confirmed) return;
+
+  const { data: pages } = await supabase
+    .from("episode_pages")
+    .select("image_url")
+    .eq("episode_id", ep.id);
+
+  const filePaths = (pages ?? [])
+    .map((p) => {
+      const val = p.image_url;
+      if (!val) return null;
+      const marker = "/comic-assets/";
+      const idx = val.indexOf(marker);
+      return idx !== -1 ? val.slice(idx + marker.length).split("?")[0] : val;
+    })
+    .filter((path): path is string => Boolean(path));
+
+  if (filePaths.length > 0) {
+    await supabase.storage.from("comic-assets").remove(filePaths);
+  }
+
+  await supabase.from("episode_pages").delete().eq("episode_id", ep.id);
   await supabase.from("episodes").delete().eq("id", ep.id);
   await loadEpisodes(selectedSeriesId);
 }}
+className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/40"
+>
+Delete
+</button>
+</div>
+
             
-            className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950"
-          >
-            Delete
-          </button>
-        </div>
+    
       </div>
     ))
   )}
