@@ -22,6 +22,8 @@ export default function StudioPage() {
   const [seriesList, setSeriesList] = useState<SeriesItem[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [agreedToTermsAt, setAgreedToTermsAt] = useState<string | null>(null);
+const [termsChecked, setTermsChecked] = useState(false);
 
   // Create series state
   const [seriesTitle, setSeriesTitle] = useState("");
@@ -40,6 +42,15 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id ?? null;
     setUserId(currentUserId);
+    if (currentUserId) {
+      const { data: profileData } = await supabase
+        .from("users")
+        .select("agreed_to_terms_at")
+        .eq("id", currentUserId)
+        .maybeSingle();
+
+      setAgreedToTermsAt(profileData?.agreed_to_terms_at ?? null);
+    }
 
     const { data: seriesData } = await supabase
       .from("series")
@@ -93,9 +104,26 @@ useEffect(() => {
       setErrorMessage("Please enter a series title.");
       return;
     }
+    if (!agreedToTermsAt && !termsChecked) {
+   setErrorMessage("Please accept the Creator Disclosure & Pen-Name Privacy Agreement before creating a series.");
+   return;
+ }
 
     setCreatingSeries(true);
     try {
+      if (!agreedToTermsAt) {
+        const agreedTimestamp = new Date().toISOString();
+        const { error: termsError } = await supabase
+          .from("users")
+          .update({ agreed_to_terms_at: agreedTimestamp })
+          .eq("id", userId);
+
+        if (termsError) {
+          throw new Error(termsError.message);
+        }
+
+        setAgreedToTermsAt(agreedTimestamp);
+      }
       let coverImageUrl: string | null = null;
 
       if (coverFile) {
@@ -311,7 +339,19 @@ useEffect(() => {
                 className="block w-full text-sm text-neutral-300 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-neutral-800 file:text-neutral-200 hover:file:bg-neutral-700"
               />
             </div>
-
+{!agreedToTermsAt && (
+        <label className="flex items-start gap-2.5 rounded border border-neutral-800 bg-neutral-950/70 p-3 text-xs text-neutral-300">
+          <input
+            type="checkbox"
+            checked={termsChecked}
+            onChange={(e) => setTermsChecked(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-neutral-600 bg-neutral-900"
+          />
+          <span>
+            I confirm I hold the rights or permissions to publish this series, will follow Eden Comics content guidelines, and understand my chosen pen name is displayed publicly while private account details remain protected under the Creator Disclosure &amp; Pen-Name Privacy Agreement.
+          </span>
+        </label>
+      )}
             <button
               type="submit"
               disabled={creatingSeries}
