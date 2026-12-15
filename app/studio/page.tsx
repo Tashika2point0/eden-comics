@@ -28,7 +28,7 @@ const [termsChecked, setTermsChecked] = useState(false);
 const [penName, setPenName] = useState("");
 const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 const [avatarFile, setAvatarFile] = useState<File | null>(null);
-const [savingProfile, setSavingProfile] = useState(false);=
+const [savingProfile, setSavingProfile] = useState(false);
   // Create series state
   const [seriesTitle, setSeriesTitle] = useState("");
   const [seriesDescription, setSeriesDescription] = useState("");
