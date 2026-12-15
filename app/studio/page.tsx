@@ -24,7 +24,11 @@ export default function StudioPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [agreedToTermsAt, setAgreedToTermsAt] = useState<string | null>(null);
 const [termsChecked, setTermsChecked] = useState(false);
-
+// Creator profile state
+const [penName, setPenName] = useState("");
+const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+const [avatarFile, setAvatarFile] = useState<File | null>(null);
+const [savingProfile, setSavingProfile] = useState(false);=
   // Create series state
   const [seriesTitle, setSeriesTitle] = useState("");
   const [seriesDescription, setSeriesDescription] = useState("");
@@ -45,11 +49,13 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
     if (currentUserId) {
       const { data: profileData } = await supabase
         .from("users")
-        .select("agreed_to_terms_at")
+        .select("agreed_to_terms_at, username, avatar_url")
         .eq("id", currentUserId)
         .maybeSingle();
 
       setAgreedToTermsAt(profileData?.agreed_to_terms_at ?? null);
+      setPenName(profileData?.username ?? "");
+      setAvatarUrl(profileData?.avatar_url ?? null);
     }
 
     const { data: seriesData } = await supabase
@@ -89,6 +95,80 @@ useEffect(() => {
   useEffect(() => {
     loadStudioData();
   }, []);
+  async function handleUpdateProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    if (!userId) {
+      setErrorMessage("Please sign in before updating your creator profile.");
+      return;
+    }
+
+    const cleanPenName = penName.trim();
+    if (!cleanPenName) {
+      setErrorMessage("Please enter a creator pen name.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      let nextAvatarUrl = avatarUrl;
+
+      if (avatarFile) {
+        const ext = avatarFile.name.split(".").pop()?.toLowerCase() || "png";
+        const filePath = `avatars/${userId}/${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("comic-assets")
+          .upload(filePath, avatarFile, { upsert: true });
+
+        if (uploadError) {
+          throw new Error(uploadError.message);
+        }
+
+        const { data: publicUrlData } = supabase.storage
+          .from("comic-assets")
+          .getPublicUrl(filePath);
+
+        if (avatarUrl) {
+          const marker = "/comic-assets/";
+          const idx = avatarUrl.indexOf(marker);
+          if (idx !== -1) {
+            const oldPath = avatarUrl.slice(idx + marker.length);
+            await supabase.storage.from("comic-assets").remove([oldPath]);
+          }
+        }
+
+        nextAvatarUrl = publicUrlData.publicUrl;
+      }
+
+      const { error: updateError } = await supabase
+        .from("users")
+        .update({
+          username: cleanPenName,
+          avatar_url: nextAvatarUrl,
+        })
+        .eq("id", userId);
+
+      if (updateError) {
+        if (updateError.code === "23505") {
+          throw new Error("That pen name is already taken. Please choose another.");
+        }
+        throw new Error(updateError.message);
+      }
+
+      setPenName(cleanPenName);
+      setAvatarUrl(nextAvatarUrl);
+      setAvatarFile(null);
+      setStatusMessage("Creator profile updated.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update profile.";
+      setErrorMessage(message);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
 
   async function handleCreateSeries(e: React.FormEvent) {
     e.preventDefault();
@@ -298,7 +378,62 @@ useEffect(() => {
             {statusMessage}
           </div>
         )}
+<section className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">Creator Profile (Pen Name)</h2>
+              <p className="text-xs text-neutral-400">
+                Displayed publicly on your series while keeping your private account details hidden.
+              </p>
+            </div>
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={penName || "Creator avatar"}
+                className="h-12 w-12 rounded-full object-cover border border-neutral-700"
+              />
+            ) : (
+              <div className="h-12 w-12 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-sm font-semibold text-neutral-300">
+                {(penName || "C").charAt(0).toUpperCase()}
+              </div>
+            )}
+          </div>
 
+          <form onSubmit={handleUpdateProfile} className="space-y-4">
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Public Pen Name
+              </label>
+              <input
+                type="text"
+                value={penName}
+                onChange={(e) => setPenName(e.target.value)}
+                placeholder="Enter your pen name"
+                className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-neutral-300 mb-1">
+                Creator Avatar (optional)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm text-neutral-300 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-neutral-800 file:text-neutral-200 hover:file:bg-neutral-700"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="px-4 py-2 rounded bg-white text-black text-sm font-medium hover:bg-neutral-200 disabled:opacity-50"
+            >
+              {savingProfile ? "Saving..." : "Save Profile"}
+            </button>
+          </form>
+        </section>
         <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-6 space-y-4">
           <h2 className="text-lg font-semibold">1. Create a New Series</h2>
           <form onSubmit={handleCreateSeries} className="space-y-4">
