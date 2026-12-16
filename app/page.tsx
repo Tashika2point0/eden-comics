@@ -11,6 +11,7 @@ type EpisodeSummary = {
 
 type CreatorSummary = {
   username: string | null;
+  avatar_url: string | null;
 };
 
 type SeriesRow = {
@@ -39,10 +40,10 @@ export default async function HomePage() {
         title
       ),
       users (
-        username
-      )
-    `
+      username,
+      avatar_url
     )
+    
     .order("created_at", { ascending: false });
 
   const comics = (seriesList ?? []) as SeriesRow[];
@@ -105,7 +106,7 @@ export default async function HomePage() {
                 ? item.users[0]
                 : item.users;
               const creatorName = creatorObj?.username || "eden_creator";
-
+const creatorAvatar = creatorObj?.avatar_url || null;
               return (
                 <article
                   key={item.id}
@@ -128,7 +129,20 @@ export default async function HomePage() {
 
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-                        <span>@{creatorName}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                      {creatorAvatar ? (
+                        <img
+                          src={creatorAvatar}
+                          alt={creatorName}
+                          className="h-5 w-5 rounded-full object-cover border border-neutral-700 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-5 w-5 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-[10px] font-semibold text-neutral-300 shrink-0">
+                          {creatorName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="truncate">@{creatorName}</span>
+                    </div>
                         <span>
                           {sortedEpisodes.length}{" "}
                           {sortedEpisodes.length === 1 ? "Episode" : "Episodes"}
