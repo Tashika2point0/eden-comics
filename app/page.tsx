@@ -162,10 +162,12 @@ const creatorAvatar = creatorObj?.avatar_url || null;
                   <div className="px-4 pb-4 pt-2 space-y-2">
                     <div className="flex items-center gap-2">
                       {firstEpisode ? (
-                        <Link
-                          href={`/read/${firstEpisode.id}`}
-                          className="flex-1 text-center px-3 py-2 rounded bg-amber-500 text-black text-sm font-medium hover:bg-amber-400 transition"
-                        >
+                        
+                          <Link
+                href={`/read/${firstEpisode.id}`}
+                className="flex-1 text-center px-3 py-2 rounded bg-amber-500 text-black font-medium hover:bg-amber-400 transition-colors"
+              >
+              
                           Ep. {firstEpisode.episode_number}
                         </Link>
                       ) : (
