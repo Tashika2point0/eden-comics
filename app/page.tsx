@@ -164,7 +164,7 @@ const creatorAvatar = creatorObj?.avatar_url || null;
                       {firstEpisode ? (
                         
                           <Link
-     href={`/read/${firstEpisode.id}`} 
+     href={"/read/" + latestEpisode.id}
                 className="flex-1 text-center px-3 py-2 rounded bg-amber-500 text-black font-medium hover:bg-amber-400 transition-colors"
               >
               
