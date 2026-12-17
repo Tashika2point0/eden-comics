@@ -27,24 +27,25 @@ export default async function HomePage() {
   const supabase = await createClient();
 
   const { data: seriesList, error } = await supabase
-    .from("series")
-    .select(
-      `
-      id,
-      title,
-      description,
-      cover_image_url,
-      episodes (
-        id,
-        episode_number,
-        title
-      ),
-      users (
-      username,
-      avatar_url
-    )
-    
-    .order("created_at", { ascending: false });
+        .from("series")
+        .select(
+          `
+          id,
+          title,
+          description,
+          cover_image_url,
+          episodes (
+            id,
+            episode_number,
+            title
+          ),
+          users (
+            username,
+            avatar_url
+          )
+          `
+        )
+        .order("created_at", { ascending: false });
 
   const comics = (seriesList ?? []) as SeriesRow[];
 
