@@ -11,6 +11,7 @@ type EpisodeItem = {
 
 type CreatorInfo = {
   username: string | null;
+  avatar_url: string | null;
 };
 
 export default async function SeriesDetailPage({
@@ -30,7 +31,8 @@ export default async function SeriesDetailPage({
       description,
       cover_image_url,
       users (
-        username
+        username,
+        avatar_url
       )
     `
     )
@@ -59,6 +61,7 @@ export default async function SeriesDetailPage({
     ? series.users[0]
     : (series.users as CreatorInfo | null);
   const creatorName = creatorObj?.username || "eden_creator";
+  const creatorAvatar = creatorObj?.avatar_url || null;
   const episodeList = (episodes ?? []) as EpisodeItem[];
 
   return (
@@ -97,7 +100,20 @@ export default async function SeriesDetailPage({
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs text-amber-400 font-medium">@{creatorName}</p>
+            <div className="flex items-center gap-2 text-xs text-amber-400 font-medium">
+  {creatorAvatar ? (
+    <img
+      src={creatorAvatar}
+      alt={creatorName}
+      className="h-6 w-6 rounded-full object-cover border border-neutral-700 shrink-0"
+    />
+  ) : (
+    <div className="h-6 w-6 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xs font-medium text-amber-400 shrink-0">
+      {creatorName.charAt(0).toUpperCase()}
+    </div>
+  )}
+  <span>@{creatorName}</span>
+</div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white">
               {series.title}
             </h1>
