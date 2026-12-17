@@ -187,7 +187,7 @@ const creatorAvatar = creatorObj?.avatar_url || null;
                     </div>
 
                     <Link
-                      href={`/series/${item.id}`}
+                      href={"/series/" + item.id}
                       className="block w-full text-center px-3 py-2 rounded border border-neutral-700 hover:bg-neutral-800 text-sm transition"
                     >
                       View All Episodes
