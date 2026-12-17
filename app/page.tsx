@@ -164,7 +164,7 @@ const creatorAvatar = creatorObj?.avatar_url || null;
                       {firstEpisode ? (
                         
                           <Link
-     href={"/read/" + latestEpisode.id}
+     href={"/read/" + firstEpisode.id}
                 className="flex-1 text-center px-3 py-2 rounded bg-amber-500 text-black font-medium hover:bg-amber-400 transition-colors"
               >
               
@@ -178,7 +178,7 @@ const creatorAvatar = creatorObj?.avatar_url || null;
 
                       {latestEpisode && (
                         <Link
-                          href={`/read/${latestEpisode.id}`}
+                          href={"/read/" + latestEpisode.id}
                           className="flex-1 text-center px-3 py-2 rounded bg-neutral-800 text-amber-400 border border-amber-500/40 text-sm font-medium hover:bg-neutral-700 transition"
                         >
                           Latest (Ep. {latestEpisode.episode_number})
