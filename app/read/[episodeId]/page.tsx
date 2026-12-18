@@ -35,12 +35,12 @@ export default async function EpisodeReaderPage({
     .eq("episode_id", episodeId)
     .order("page_order", { ascending: true });
 
-  const { data: allEpisodes } = await supabase
+const { data: allEpisodes } = await supabase
     .from("episodes")
     .select("id, episode_number, title")
     .eq("series_id", episode.series_id)
+    .eq("is_published", true)
     .order("episode_number", { ascending: true });
-
   const currentIndex =
     allEpisodes?.findIndex((ep) => ep.id === episode.id) ?? -1;
   const prevEpisode =
@@ -55,9 +55,12 @@ export default async function EpisodeReaderPage({
       <header className="sticky top-0 z-20 bg-neutral-950/90 backdrop-blur border-b border-neutral-800 px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <div className="truncate">
-            <p className="text-xs text-neutral-400 uppercase tracking-wider truncate">
-              {episode.series?.title}
-            </p>
+            <Link
+              href={"/series/" + episode.series_id}
+              className="text-xs text-neutral-400 hover:text-amber-400 uppercase tracking-wider truncate transition"
+            >
+              ← {episode.series?.title || "Back to Series"}
+            </Link>
             <h1 className="text-sm sm:text-base font-semibold truncate">
               Ep. {episode.episode_number}: {episode.title}
             </h1>
@@ -88,17 +91,36 @@ export default async function EpisodeReaderPage({
           <div className="py-24 text-center text-neutral-500">
             No panels uploaded for this episode yet.
           </div>
-        )}
-      </main>
-
-      <footer className="max-w-2xl mx-auto px-4 py-10 flex items-center justify-between border-t border-neutral-900">
+        <footer className="max-w-2xl mx-auto px-4 py-10 flex items-center justify-between gap-4 border-t border-neutral-900">
         {prevEpisode ? (
           <Link
-            href={`/read/${prevEpisode.id}`} className="px-4 py-2 rounded bg-neutral-800 hover:bg-neutral-700 text-sm" > ← Ep. {prevEpisode.episode_number} </Link> ) : ( <span /> )}  <span className="text-xs text-neutral-500">End of Episode</span>  {nextEpisode ? ( <Link href={`/read/${nextEpisode.id}`}
-            className="px-4 py-2 rounded bg-amber-500 text-black font-medium hover:bg-amber-400 text-sm"
+            href={"/read/" + prevEpisode.id}
+            className="px-4 py-2 rounded bg-neutral-800 hover:bg-neutral-700 text-sm transition"
+          >
+            ← Ep. {prevEpisode.episode_number}
+          </Link>
+        ) : (
+          <span className="px-4 py-2 text-sm text-neutral-600">← First</span>
+        )}
+
+        <Link
+          href={"/series/" + episode.series_id}
+          className="text-xs text-neutral-400 hover:text-white underline transition"
+        >
+          All Episodes
+        </Link>
+
+        {nextEpisode ? (
+          <Link
+            href={"/read/" + nextEpisode.id}
+            className="px-4 py-2 rounded bg-amber-500 text-black font-medium hover:bg-amber-400 text-sm transition"
           >
             Ep. {nextEpisode.episode_number} →
           </Link>
+        ) : (
+          <span className="px-4 py-2 text-sm text-neutral-600">Latest</span>
+        )}
+      </footer>
         ) : (
           <span />
         )}
