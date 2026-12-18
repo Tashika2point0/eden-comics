@@ -282,10 +282,11 @@ useEffect(() => {
       const { data: episodeRow, error: epError } = await supabase
         .from("episodes")
         .insert({
-          series_id: selectedSeriesId,
-          episode_number: Number(episodeNumber) || 1,
-          title: episodeTitle.trim(),
-        })
+  series_id: selectedSeriesId,
+  episode_number: Number(episodeNumber) || 1,
+  title: episodeTitle.trim(),
+  is_published: true, // or false to save as Draft first
+})
         .select("id")
         .single();
 
@@ -588,10 +589,9 @@ useEffect(() => {
           <p className="text-sm font-medium">
             {ep.episode_number ? `Ep. ${ep.episode_number} — ` : ""}
             {ep.title}
-          </p>
-          <p className="text-xs text-neutral-400">
-            {ep.is_published === false ? "Draft" : "Published"}
-          </p>
+          <p className={`text-xs font-medium ${ep.is_published === false ? "text-amber-400" : "text-emerald-400"}`}>
+  {ep.is_published === false ? "Draft" : "Published"}
+</p>
         </div>
         <div className="flex gap-2">
           <button
