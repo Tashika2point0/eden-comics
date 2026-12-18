@@ -588,7 +588,7 @@ useEffect(() => {
         <div>
           <p className="text-sm font-medium">
             {ep.episode_number ? `Ep. ${ep.episode_number} — ` : ""}
-            {ep.title}
+            {ep.title} </p>
           <p className={`text-xs font-medium ${ep.is_published === false ? "text-amber-400" : "text-emerald-400"}`}>
   {ep.is_published === false ? "Draft" : "Published"}
 </p>
