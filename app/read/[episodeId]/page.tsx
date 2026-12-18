@@ -91,7 +91,9 @@ const { data: allEpisodes } = await supabase
           <div className="py-24 text-center text-neutral-500">
             No panels uploaded for this episode yet.
           </div>
-        <footer className="max-w-2xl mx-auto px-4 py-10 flex items-center justify-between gap-4 border-t border-neutral-900">
+        )}
+      </main> 
+      <footer className="max-w-2xl mx-auto px-4 py-10 flex items-center justify-between gap-4 border-t border-neutral-900">
         {prevEpisode ? (
           <Link
             href={"/read/" + prevEpisode.id}
