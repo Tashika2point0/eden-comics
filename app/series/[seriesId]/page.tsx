@@ -100,20 +100,40 @@ export default async function SeriesDetailPage({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs text-amber-400 font-medium">
-  {creatorAvatar ? (
-    <img
-      src={creatorAvatar}
-      alt={creatorName}
-      className="h-6 w-6 rounded-full object-cover border border-neutral-700 shrink-0"
-    />
-  ) : (
-    <div className="h-6 w-6 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xs font-medium text-amber-400 shrink-0">
-      {creatorName.charAt(0).toUpperCase()}
-    </div>
-  )}
-  <span>@{creatorName}</span>
-</div>
+            {creatorName ? (
+  <Link
+    href={`/creator/${encodeURIComponent(creatorName)}`}
+    className="inline-flex items-center gap-2 text-xs text-amber-400 font-medium hover:text-amber-300 transition-colors"
+  >
+    {creatorAvatar ? (
+      <img
+        src={creatorAvatar}
+        alt={creatorName}
+        className="h-6 w-6 rounded-full object-cover border border-neutral-700 shrink-0"
+      />
+    ) : (
+      <div className="h-6 w-6 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xs font-medium text-amber-400">
+        {creatorName?.charAt(0).toUpperCase() || "?"}
+      </div>
+    )}
+    <span>@{creatorName}</span>
+  </Link>
+) : (
+  <div className="inline-flex items-center gap-2 text-xs text-amber-400 font-medium">
+    {creatorAvatar ? (
+      <img
+        src={creatorAvatar}
+        alt={creatorName}
+        className="h-6 w-6 rounded-full object-cover border border-neutral-700 shrink-0"
+      />
+    ) : (
+      <div className="h-6 w-6 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xs font-medium text-amber-400">
+        {creatorName?.charAt(0).toUpperCase() || "?"}
+      </div>
+    )}
+    <span>@{creatorName}</span>
+  </div>
+)}
             <h1 className="text-2xl sm:text-3xl font-bold text-white">
               {series.title}
             </h1>
