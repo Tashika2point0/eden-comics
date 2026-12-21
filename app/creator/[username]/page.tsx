@@ -27,7 +27,7 @@ async function CreatorProfileContent({
 
   const { data: seriesList } = await supabase
     .from("series")
-    .select("id, title, description, cover_url")
+    .select("id, title, description, cover_image_url")
     .eq("creator_id", creator.id)
     .order("created_at", { ascending: false });
 
@@ -73,9 +73,9 @@ async function CreatorProfileContent({
                 href={`/series/${series.id}`}
                 className="group rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden hover:border-amber-500/60 transition-colors"
               >
-                {series.cover_url ? (
+                {series.cover_image_url ? ( 
                   <img
-                    src={series.cover_url}
+                    src={series.cover_image_url}
                     alt={series.title}
                     className="w-full h-48 object-cover"
                   />
