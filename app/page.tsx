@@ -130,7 +130,10 @@ const creatorAvatar = creatorObj?.avatar_url || null;
 
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <Link
+  href={`/creator/${encodeURIComponent(creatorName)}`}
+  className="flex items-center gap-2 min-w-0 hover:text-amber-400 transition-colors"
+>
                       {creatorAvatar ? (
                         <img
                           src={creatorAvatar}
@@ -143,7 +146,7 @@ const creatorAvatar = creatorObj?.avatar_url || null;
                         </div>
                       )}
                       <span className="truncate">@{creatorName}</span>
-                    </div>
+                    </Link>
                         <span>
                           {sortedEpisodes.length}{" "}
                           {sortedEpisodes.length === 1 ? "Episode" : "Episodes"}
