@@ -27,6 +27,7 @@ export default function StudioPage() {
 const [termsChecked, setTermsChecked] = useState(false);
 // Creator profile state
 const [penName, setPenName] = useState("");
+const [bio, setBio] = useState("");
 const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 const [avatarFile, setAvatarFile] = useState<File | null>(null);
 const [savingProfile, setSavingProfile] = useState(false);
@@ -50,13 +51,14 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
     if (currentUserId) {
       const { data: profileData } = await supabase
         .from("users")
-        .select("agreed_to_terms_at, username, avatar_url")
+        .select("agreed_to_terms_at, username, avatar_url, bio")
         .eq("id", currentUserId)
         .maybeSingle();
 
       setAgreedToTermsAt(profileData?.agreed_to_terms_at ?? null);
       setPenName(profileData?.username ?? "");
       setAvatarUrl(profileData?.avatar_url ?? null);
+      setBio(profileData?.bio ?? "");
     }
 
     const { data: seriesData } = await supabase
@@ -149,6 +151,7 @@ useEffect(() => {
         .update({
           username: cleanPenName,
           avatar_url: nextAvatarUrl,
+          bio: bio.trim() || null,
         })
         .eq("id", userId);
 
@@ -159,7 +162,8 @@ useEffect(() => {
         throw new Error(updateError.message);
       }
 
-      setPenName(cleanPenName);
+      setPenName(cleanPenName); 
+      setBio(bio.trim());
       setAvatarUrl(nextAvatarUrl);
       setAvatarFile(null);
       setStatusMessage("Creator profile updated.");
@@ -457,7 +461,18 @@ async function handleUpdateSeriesCover(file: File) {
                 className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
               />
             </div>
-
+<div>
+            <label className="block text-sm text-neutral-300 mb-1">
+              Creator Bio (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Tell readers a bit about yourself and your comics..."
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
             <div>
               <label className="block text-sm text-neutral-300 mb-1">
                 Creator Avatar (optional)
