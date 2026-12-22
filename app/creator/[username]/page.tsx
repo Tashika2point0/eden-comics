@@ -17,7 +17,7 @@ async function CreatorProfileContent({
 
   const { data: creator, error: creatorError } = await supabase
     .from("users")
-    .select("id, username, avatar_url")
+    .select("id, username, avatar_url, bio")
     .eq("username", decodedUsername)
     .maybeSingle();
 
@@ -53,6 +53,11 @@ async function CreatorProfileContent({
             {seriesList?.length ?? 0}{" "}
             {seriesList?.length === 1 ? "Series" : "Series"}
           </p>
+          {creator.bio && (
+            <p className="text-sm text-neutral-300 mt-2 max-w-xl whitespace-pre-line">
+              {creator.bio}
+            </p>
+          )}
         </div>
       </section>
 
