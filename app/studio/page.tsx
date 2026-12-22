@@ -28,6 +28,9 @@ const [termsChecked, setTermsChecked] = useState(false);
 // Creator profile state
 const [penName, setPenName] = useState("");
 const [bio, setBio] = useState("");
+const [websiteUrl, setWebsiteUrl] = useState("");
+const [instagramUrl, setInstagramUrl] = useState("");
+const [twitterUrl, setTwitterUrl] = useState("");  
 const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 const [avatarFile, setAvatarFile] = useState<File | null>(null);
 const [savingProfile, setSavingProfile] = useState(false);
@@ -51,7 +54,7 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
     if (currentUserId) {
       const { data: profileData } = await supabase
         .from("users")
-        .select("agreed_to_terms_at, username, avatar_url, bio")
+        .select("agreed_to_terms_at, username, avatar_url, bio, website_url, instagram_url, twitter_url")
         .eq("id", currentUserId)
         .maybeSingle();
 
@@ -59,6 +62,10 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
       setPenName(profileData?.username ?? "");
       setAvatarUrl(profileData?.avatar_url ?? null);
       setBio(profileData?.bio ?? "");
+      setWebsiteUrl(profileData?.website_url ?? "");
+    setInstagramUrl(profileData?.instagram_url ?? "");
+    setTwitterUrl(profileData?.twitter_url ?? "");
+
     }
 
     const { data: seriesData } = await supabase
@@ -152,6 +159,9 @@ useEffect(() => {
           username: cleanPenName,
           avatar_url: nextAvatarUrl,
           bio: bio.trim() || null,
+          website_url: websiteUrl.trim() || null,
+       instagram_url: instagramUrl.trim() || null,
+       twitter_url: twitterUrl.trim() || null,
         })
         .eq("id", userId);
 
@@ -164,6 +174,9 @@ useEffect(() => {
 
       setPenName(cleanPenName); 
       setBio(bio.trim());
+      setWebsiteUrl(websiteUrl.trim());
+      setInstagramUrl(instagramUrl.trim());
+      setTwitterUrl(twitterUrl.trim());
       setAvatarUrl(nextAvatarUrl);
       setAvatarFile(null);
       setStatusMessage("Creator profile updated.");
@@ -470,6 +483,44 @@ async function handleUpdateSeriesCover(file: File) {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell readers a bit about yourself and your comics..."
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
+            <div>
+            <label className="block text-sm text-neutral-300 mb-1">
+              Website URL (optional)
+            </label>
+            <input
+              type="url"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://yourwebsite.com"
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm text-neutral-300 mb-1">
+              Instagram URL (optional)
+            </label>
+            <input
+              type="url"
+              value={instagramUrl}
+              onChange={(e) => setInstagramUrl(e.target.value)}
+              placeholder="https://instagram.com/yourhandle"
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm text-neutral-300 mb-1">
+              X / Twitter URL (optional)
+            </label>
+            <input
+              type="url"
+              value={twitterUrl}
+              onChange={(e) => setTwitterUrl(e.target.value)}
+              placeholder="https://x.com/yourhandle"
               className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
             />
           </div>
