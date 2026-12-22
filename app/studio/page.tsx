@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type SeriesItem = {
   id: string;
   title: string;
+  cover_image_url?: string | null;
 };
 type EpisodeItem = {
   id: string;
@@ -34,7 +35,7 @@ const [savingProfile, setSavingProfile] = useState(false);
   const [seriesDescription, setSeriesDescription] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [creatingSeries, setCreatingSeries] = useState(false);
-
+  const [updatingCover, setUpdatingCover] = useState(false);
   // Publish episode state
   const [selectedSeriesId, setSelectedSeriesId] = useState("");
   const [episodeNumber, setEpisodeNumber] = useState(1);
@@ -60,7 +61,7 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
 
     const { data: seriesData } = await supabase
       .from("series")
-      .select("id, title")
+      .select("id, title, cover_image_url")
       .order("title", { ascending: true });
 
     const list = seriesData ?? [];
@@ -347,7 +348,50 @@ useEffect(() => {
       setPublishingEpisode(false);
     }
   }
+async function handleUpdateSeriesCover(file: File) {
+    if (!selectedSeriesId || !userId) return;
+    setUpdatingCover(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
 
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const filePath = `covers/${userId}/${selectedSeriesId}-${Date.now()}.${ext}`;
+      const bucket = "comic-assets";
+
+      const { error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from(bucket)
+        .getPublicUrl(filePath);
+
+      const coverUrl = publicUrlData.publicUrl;
+
+      const { error: updateError } = await supabase
+        .from("series")
+        .update({ cover_image_url: coverUrl })
+        .eq("id", selectedSeriesId);
+
+      if (updateError) throw updateError;
+
+      setSeriesList((prev) =>
+        prev.map((s) =>
+          s.id === selectedSeriesId ? { ...s, cover_image_url: coverUrl } : s
+        )
+      );
+      setStatusMessage("Series cover updated.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to update cover."
+      );
+    } finally {
+      setUpdatingCover(false);
+    }
+  }
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
       <header className="border-b border-neutral-800 px-4 py-4">
@@ -576,7 +620,23 @@ useEffect(() => {
           </form>
         </section>
         <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 space-y-3">
+  <div className="flex items-center justify-between gap-3">
   <h2 className="text-base font-semibold">Episodes in Selected Series</h2>
+  <label className="inline-flex items-center gap-2 rounded border border-neutral-700 px-3 py-1.5 text-xs cursor-pointer hover:bg-neutral-800">
+    <span>{updatingCover ? "Uploading..." : "Replace Cover"}</span>
+    <input
+      type="file"
+      accept="image/*"
+      className="hidden"
+      disabled={updatingCover || !selectedSeriesId}
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file) void handleUpdateSeriesCover(file);
+        e.currentTarget.value = "";
+      }}
+    />
+  </label>
+</div>
   {episodes.length === 0 ? (
     <p className="text-sm text-neutral-400">No episodes for this series yet.</p>
   ) : (
