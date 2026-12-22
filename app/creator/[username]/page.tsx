@@ -17,7 +17,7 @@ async function CreatorProfileContent({
 
   const { data: creator, error: creatorError } = await supabase
     .from("users")
-    .select("id, username, avatar_url, bio")
+    .select("id, username, avatar_url, bio, website_url, instagram_url, twitter_url")
     .eq("username", decodedUsername)
     .maybeSingle();
 
@@ -57,6 +57,40 @@ async function CreatorProfileContent({
             <p className="text-sm text-neutral-300 mt-2 max-w-xl whitespace-pre-line">
               {creator.bio}
             </p>
+          )}
+          {(creator.website_url || creator.instagram_url || creator.twitter_url) && (
+            <div className="flex flex-wrap items-center gap-4 mt-3 text-sm">
+              {creator.website_url && (
+                <a
+                  href={creator.website_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:text-amber-300 underline underline-offset-4"
+                >
+                  Website
+                </a>
+              )}
+              {creator.instagram_url && (
+                <a
+                  href={creator.instagram_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:text-amber-300 underline underline-offset-4"
+                >
+                  Instagram
+                </a>
+              )}
+              {creator.twitter_url && (
+                <a
+                  href={creator.twitter_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:text-amber-300 underline underline-offset-4"
+                >
+                  X / Twitter
+                </a>
+              )}
+            </div>
           )}
         </div>
       </section>
