@@ -51,7 +51,12 @@ const [savingProfile, setSavingProfile] = useState(false);
   const [episodeTitle, setEpisodeTitle] = useState("");
   const [panelFiles, setPanelFiles] = useState<File[]>([]);
   const [publishingEpisode, setPublishingEpisode] = useState(false);
-const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);  
+const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  // Episode edit state
+  const [editingEpisodeId, setEditingEpisodeId] = useState<string | null>(null);
+  const [editEpisodeTitle, setEditEpisodeTitle] = useState("");
+  const [editEpisodeNumber, setEditEpisodeNumber] = useState<string>("1");
+  const [savingEpisodeEdit, setSavingEpisodeEdit] = useState(false);
   async function loadStudioData() {
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id ?? null;
@@ -282,6 +287,56 @@ async function handleUpdateSeries(e?: React.FormEvent) {
       setDeletingSeries(false);
     }
   }
+ function startEditingEpisode(ep: EpisodeItem) {
+    setEditingEpisodeId(ep.id);
+    setEditEpisodeTitle(ep.title);
+    setEditEpisodeNumber(String(ep.episode_number ?? 1));
+    setStatusMessage(null);
+    setErrorMessage(null);
+  }
+
+  async function handleSaveEpisodeEdit() {
+    if (!editingEpisodeId || !selectedSeriesId) return;
+
+    const cleanTitle = editEpisodeTitle.trim();
+    if (!cleanTitle) {
+      setErrorMessage("Please enter an episode title.");
+      return;
+    }
+
+    const num = Number(editEpisodeNumber);
+    if (!Number.isFinite(num) || num < 1) {
+      setErrorMessage("Episode number must be 1 or higher.");
+      return;
+    }
+
+    setSavingEpisodeEdit(true);
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    try {
+      const { error } = await supabase
+        .from("episodes")
+        .update({
+          title: cleanTitle,
+          episode_number: num,
+        })
+        .eq("id", editingEpisodeId)
+        .eq("series_id", selectedSeriesId);
+
+      if (error) throw new Error(error.message);
+
+      await loadEpisodes(selectedSeriesId);
+      setEditingEpisodeId(null);
+      setStatusMessage("Episode updated.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to update episode."
+      );
+    } finally {
+      setSavingEpisodeEdit(false);
+    }
+  } 
   async function handleCreateSeries(e: React.FormEvent) {
     e.preventDefault();
     setStatusMessage(null);
@@ -861,6 +916,13 @@ async function handleUpdateSeriesCover(file: File) {
         </div>
         <div className="flex gap-2">
           <button
+  type="button"
+  onClick={() => startEditingEpisode(ep)}
+  className="rounded border border-neutral-600 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-neutral-800"
+>
+  Edit
+</button>
+          <button
             type="button"
             onClick={async () => {
               await supabase
@@ -910,7 +972,41 @@ Delete
 </button>
 </div>
 
-            
+{editingEpisodeId === ep.id && (
+  <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-neutral-700 bg-neutral-900/70 p-3">
+    <input
+      type="number"
+      min={1}
+      value={editEpisodeNumber}
+      onChange={(e) => setEditEpisodeNumber(e.target.value)}
+      placeholder="Ep #"
+      className="w-20 rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-sm text-white"
+    />
+    <input
+      type="text"
+      value={editEpisodeTitle}
+      onChange={(e) => setEditEpisodeTitle(e.target.value)}
+      placeholder="Episode title"
+      className="min-w-[200px] flex-1 rounded border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-sm text-white"
+    />
+    <button
+      type="button"
+      disabled={savingEpisodeEdit}
+      onClick={() => void handleSaveEpisodeEdit()}
+      className="rounded bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-neutral-200 disabled:opacity-50"
+    >
+      {savingEpisodeEdit ? "Saving..." : "Save"}
+    </button>
+    <button
+      type="button"
+      disabled={savingEpisodeEdit}
+      onClick={() => setEditingEpisodeId(null)}
+      className="rounded border border-neutral-600 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:bg-neutral-800 disabled:opacity-50"
+    >
+      Cancel
+    </button>
+  </div>
+)}            
     
       </div>
     ))
