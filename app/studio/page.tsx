@@ -40,6 +40,10 @@ const [savingProfile, setSavingProfile] = useState(false);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [creatingSeries, setCreatingSeries] = useState(false);
   const [updatingCover, setUpdatingCover] = useState(false);
+  const [editSeriesTitle, setEditSeriesTitle] = useState("");
+  const [editSeriesDescription, setEditSeriesDescription] = useState("");
+  const [updatingSeries, setUpdatingSeries] = useState(false);
+  const [deletingSeries, setDeletingSeries] = useState(false);
   // Publish episode state
   const [selectedSeriesId, setSelectedSeriesId] = useState("");
   const [episodeNumber, setEpisodeNumber] = useState(1);
@@ -70,7 +74,7 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
 
     const { data: seriesData } = await supabase
       .from("series")
-      .select("id, title, cover_image_url")
+      .select("id, title, description, cover_image_url")
       .order("title", { ascending: true });
 
     const list = seriesData ?? [];
@@ -101,7 +105,12 @@ async function loadEpisodes(seriesId: string) {
 
 useEffect(() => {
   loadEpisodes(selectedSeriesId);
-}, [selectedSeriesId]);  
+}, [selectedSeriesId]);
+  useEffect(() => {
+    const current = seriesList.find((s) => s.id === selectedSeriesId);
+    setEditSeriesTitle(current?.title ?? "");
+    setEditSeriesDescription(current?.description ?? "");
+  }, [selectedSeriesId, seriesList]);
   useEffect(() => {
     loadStudioData();
   }, []);
@@ -187,7 +196,91 @@ useEffect(() => {
       setSavingProfile(false);
     }
   }
+async function handleUpdateSeries(e?: React.FormEvent) {
+    e?.preventDefault();
+    setStatusMessage(null);
+    setErrorMessage(null);
 
+    if (!userId || !selectedSeriesId) {
+      setErrorMessage("Please select a series first.");
+      return;
+    }
+
+    const cleanTitle = editSeriesTitle.trim();
+    if (!cleanTitle) {
+      setErrorMessage("Please enter a series title.");
+      return;
+    }
+
+    setUpdatingSeries(true);
+    try {
+      const { error } = await supabase
+        .from("series")
+        .update({
+          title: cleanTitle,
+          description: editSeriesDescription.trim() || null,
+        })
+        .eq("id", selectedSeriesId)
+        .eq("creator_id", userId);
+
+      if (error) throw new Error(error.message);
+
+      setSeriesList((prev) =>
+        prev.map((item) =>
+          item.id === selectedSeriesId
+            ? {
+                ...item,
+                title: cleanTitle,
+                description: editSeriesDescription.trim() || null,
+              }
+            : item
+        )
+      );
+      setStatusMessage("Series updated.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update series.";
+      setErrorMessage(message);
+    } finally {
+      setUpdatingSeries(false);
+    }
+  }
+
+  async function handleDeleteSeries() {
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    if (!userId || !selectedSeriesId) {
+      setErrorMessage("Please select a series first.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Delete this series and its episodes? This cannot be undone."
+    );
+    if (!confirmed) return;
+
+    setDeletingSeries(true);
+    try {
+      const { error } = await supabase
+        .from("series")
+        .delete()
+        .eq("id", selectedSeriesId)
+        .eq("creator_id", userId);
+
+      if (error) throw new Error(error.message);
+
+      const remaining = seriesList.filter((item) => item.id !== selectedSeriesId);
+      setSeriesList(remaining);
+      setSelectedSeriesId(remaining[0]?.id ?? "");
+      setEpisodes([]);
+      setStatusMessage("Series deleted.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to delete series.";
+      setErrorMessage(message);
+    } finally {
+      setDeletingSeries(false);
+    }
+  }
   async function handleCreateSeries(e: React.FormEvent) {
     e.preventDefault();
     setStatusMessage(null);
@@ -627,7 +720,53 @@ async function handleUpdateSeriesCover(file: File) {
                 ))}
               </select>
             </div>
+{selectedSeriesId && (
+        <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-5 space-y-4">
+          <h3 className="text-base font-semibold">Edit Selected Series</h3>
 
+          <div>
+            <label className="block text-sm text-neutral-300 mb-1">Title</label>
+            <input
+              type="text"
+              value={editSeriesTitle}
+              onChange={(e) => setEditSeriesTitle(e.target.value)}
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm text-neutral-300 mb-1">
+              Description (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={editSeriesDescription}
+              onChange={(e) => setEditSeriesDescription(e.target.value)}
+              className="w-full rounded bg-neutral-950 border border-neutral-700 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleUpdateSeries}
+              disabled={updatingSeries}
+              className="rounded bg-amber-500 px-4 py-2 text-sm font-medium text-neutral-950 hover:bg-amber-400 disabled:opacity-50"
+            >
+              {updatingSeries ? "Saving..." : "Save Series Changes"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDeleteSeries}
+              disabled={deletingSeries}
+              className="rounded border border-red-500/60 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-950/50 disabled:opacity-50"
+            >
+              {deletingSeries ? "Deleting..." : "Delete Series"}
+            </button>
+          </div>
+        </div>
+      )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm text-neutral-300 mb-1">
