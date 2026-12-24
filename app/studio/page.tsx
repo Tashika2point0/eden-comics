@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type SeriesItem = {
   id: string;
   title: string;
+  description?: string | null;
   cover_image_url?: string | null;
 };
 type EpisodeItem = {
