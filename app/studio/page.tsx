@@ -17,7 +17,14 @@ type EpisodeItem = {
   episode_number?: number | null;
   is_published?: boolean | null;
 };
-export default function StudioPage() {
+type EpisodePageItem = {
+  id: string;
+  episode_id: string;
+  page_order: number;
+  image_url: string;
+};
+
+export default function StudioPage() {  
   const supabase = createClient();
 
   const [userId, setUserId] = useState<string | null>(null);
@@ -57,6 +64,12 @@ const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
   const [editEpisodeTitle, setEditEpisodeTitle] = useState("");
   const [editEpisodeNumber, setEditEpisodeNumber] = useState<string>("1");
   const [savingEpisodeEdit, setSavingEpisodeEdit] = useState(false);
+  // Panel management state
+  const [managingEpisodeId, setManagingEpisodeId] = useState<string | null>(null);
+  const [episodePanels, setEpisodePanels] = useState<EpisodePageItem[]>([]);
+  const [loadingPanels, setLoadingPanels] = useState(false);
+  const [savingPanels, setSavingPanels] = useState(false);
+  const [uploadingPanels, setUploadingPanels] = useState(false);
   async function loadStudioData() {
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id ?? null;
@@ -335,6 +348,177 @@ async function handleUpdateSeries(e?: React.FormEvent) {
       );
     } finally {
       setSavingEpisodeEdit(false);
+    }
+  } 
+ async function loadEpisodePanels(episodeId: string) {
+    setLoadingPanels(true);
+    setErrorMessage(null);
+    try {
+      const { data, error } = await supabase
+        .from("episode_pages")
+        .select("id, episode_id, page_order, image_url")
+        .eq("episode_id", episodeId)
+        .order("page_order", { ascending: true });
+
+      if (error) throw new Error(error.message);
+      setEpisodePanels((data ?? []) as EpisodePageItem[]);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to load panels."
+      );
+    } finally {
+      setLoadingPanels(false);
+    }
+  }
+
+  async function toggleManagePanels(episodeId: string) {
+    if (managingEpisodeId === episodeId) {
+      setManagingEpisodeId(null);
+      setEpisodePanels([]);
+      return;
+    }
+    setManagingEpisodeId(episodeId);
+    await loadEpisodePanels(episodeId);
+  }
+
+  async function handleMovePanel(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= episodePanels.length) return;
+
+    const reordered = [...episodePanels];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+
+    const normalized = reordered.map((panel, i) => ({
+      ...panel,
+      page_order: i + 1,
+    }));
+
+    setEpisodePanels(normalized);
+    setSavingPanels(true);
+    setErrorMessage(null);
+
+    try {
+      for (const panel of normalized) {
+        const { error } = await supabase
+          .from("episode_pages")
+          .update({ page_order: panel.page_order })
+          .eq("id", panel.id);
+        if (error) throw new Error(error.message);
+      }
+      setStatusMessage("Panel order updated.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to reorder panels."
+      );
+    } finally {
+      setSavingPanels(false);
+    }
+  }
+
+  async function handleAddPanels(episodeId: string, files: FileList | null) {
+    if (!files || files.length === 0 || !userId) return;
+
+    setUploadingPanels(true);
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    try {
+      const startOrder =
+        episodePanels.reduce((max, p) => Math.max(max, p.page_order), 0) + 1;
+
+      const rowsToInsert: {
+        episode_id: string;
+        page_order: number;
+        image_url: string;
+      }[] = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${userId}/${selectedSeriesId}/${episodeId}/${Date.now()}-${i}-${safeName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("comic-assets")
+          .upload(path, file);
+
+        if (uploadError) throw new Error(uploadError.message);
+
+        const { data: publicUrlData } = supabase.storage
+          .from("comic-assets")
+          .getPublicUrl(path);
+
+        rowsToInsert.push({
+          episode_id: episodeId,
+          page_order: startOrder + i,
+          image_url: publicUrlData.publicUrl,
+        });
+      }
+
+      const { error: insertError } = await supabase
+        .from("episode_pages")
+        .insert(rowsToInsert);
+
+      if (insertError) throw new Error(insertError.message);
+
+      await loadEpisodePanels(episodeId);
+      setStatusMessage("Panels added.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to upload panels."
+      );
+    } finally {
+      setUploadingPanels(false);
+    }
+  }
+
+  async function handleDeletePanel(panel: EpisodePageItem) {
+    const confirmed = window.confirm(
+      `Delete panel #${panel.page_order}? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setSavingPanels(true);
+    setStatusMessage(null);
+    setErrorMessage(null);
+
+    try {
+      const marker = "/comic-assets/";
+      const idx = panel.image_url.indexOf(marker);
+      if (idx !== -1) {
+        const storagePath = panel.image_url
+          .slice(idx + marker.length)
+          .split("?")[0];
+        if (storagePath) {
+          await supabase.storage.from("comic-assets").remove([storagePath]);
+        }
+      }
+
+      const { error } = await supabase
+        .from("episode_pages")
+        .delete()
+        .eq("id", panel.id);
+      if (error) throw new Error(error.message);
+
+      const remaining = episodePanels
+        .filter((p) => p.id !== panel.id)
+        .map((p, i) => ({ ...p, page_order: i + 1 }));
+
+      for (const p of remaining) {
+        await supabase
+          .from("episode_pages")
+          .update({ page_order: p.page_order })
+          .eq("id", p.id);
+      }
+
+      setEpisodePanels(remaining);
+      setStatusMessage("Panel deleted.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to delete panel."
+      );
+    } finally {
+      setSavingPanels(false);
     }
   } 
   async function handleCreateSeries(e: React.FormEvent) {
@@ -922,6 +1106,13 @@ async function handleUpdateSeriesCover(file: File) {
 >
   Edit
 </button>
+     <button
+              type="button"
+              onClick={() => void toggleManagePanels(ep.id)}
+              className="rounded border border-neutral-600 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-neutral-800"
+            >
+              {managingEpisodeId === ep.id ? "Close Panels" : "Panels"}
+            </button>     
           <button
             type="button"
             onClick={async () => {
@@ -1007,7 +1198,81 @@ Delete
     </button>
   </div>
 )}            
-    
+{managingEpisodeId === ep.id && (
+          <div className="mt-2 space-y-3 rounded border border-neutral-700 bg-neutral-900/80 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-neutral-200">
+                Manage Panels ({episodePanels.length})
+              </p>
+              <label className="cursor-pointer rounded bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-neutral-200">
+                {uploadingPanels ? "Uploading..." : "Add Panels"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingPanels}
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleAddPanels(ep.id, e.target.files);
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            {loadingPanels ? (
+              <p className="text-xs text-neutral-400">Loading panels...</p>
+            ) : episodePanels.length === 0 ? (
+              <p className="text-xs text-neutral-400">No panels in this episode yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {episodePanels.map((panel, idx) => (
+                  <div
+                    key={panel.id}
+                    className="flex items-center justify-between gap-3 rounded border border-neutral-800 bg-neutral-950 p-2"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-7 text-xs font-semibold text-neutral-400">
+                        #{panel.page_order}
+                      </span>
+                      <img
+                        src={panel.image_url}
+                        alt={`Panel ${panel.page_order}`}
+                        className="h-14 w-14 rounded object-cover"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={savingPanels || idx === 0}
+                        onClick={() => void handleMovePanel(idx, -1)}
+                        className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-40"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingPanels || idx === episodePanels.length - 1}
+                        onClick={() => void handleMovePanel(idx, 1)}
+                        className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-40"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingPanels}
+                        onClick={() => void handleDeletePanel(panel)}
+                        className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:bg-red-950/60 disabled:opacity-40"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}    
       </div>
     ))
   )}
