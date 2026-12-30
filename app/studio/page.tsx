@@ -1088,9 +1088,9 @@ async function handleUpdateSeriesCover(file: File) {
     episodes.map((ep) => (
       <div
         key={ep.id}
-        className="flex items-center justify-between rounded border border-neutral-800 bg-neutral-950 px-3 py-2"
+       className="flex flex-col gap-3 rounded border border-neutral-800 bg-neutral-950 px-3 py-2" 
       >
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div>
           <p className="text-sm font-medium">
             {ep.episode_number ? `Ep. ${ep.episode_number} — ` : ""}
             {ep.title} </p>
@@ -1162,7 +1162,7 @@ className="rounded border border-red-800 px-2.5 py-1 text-xs text-red-300 hover:
 Delete
 </button>
 </div>
-
+</div>
 {editingEpisodeId === ep.id && (
   <div className="mt-2 flex flex-wrap items-center gap-2 rounded border border-neutral-700 bg-neutral-900/70 p-3">
     <input
