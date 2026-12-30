@@ -436,7 +436,7 @@ async function handleUpdateSeries(e?: React.FormEvent) {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const path = `${userId}/${selectedSeriesId}/${episodeId}/${Date.now()}-${i}-${safeName}`;
+        const path = `episodes/${userId}/${episodeId}/page-${startOrder + i}-${Date.now()}-${safeName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("comic-assets")
